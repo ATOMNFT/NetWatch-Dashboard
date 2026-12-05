@@ -1,0 +1,114 @@
+name: Publish NetWatch release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+# Only one run may update the public latest tag at a time.
+concurrency:
+  group: netwatch-public-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ghcr.io/atomnft/netwatch-dashboard
+      SETTINGS_DIR: /tmp/netwatch-release-ci
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate release tag and commit
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          [[ "$GITHUB_REF" == "refs/tags/$tag" ]]
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || {
+            echo "::error::Use a stable release tag in the form vMAJOR.MINOR.PATCH"
+            exit 1
+          }
+          git fetch --force --prune --prune-tags --tags origin '+refs/heads/main:refs/remotes/origin/main'
+          commit="$(git rev-parse HEAD)"
+          [[ "$(git rev-parse "refs/tags/${tag}^{commit}")" == "$commit" ]] || {
+            echo "::error::The remote release tag no longer points to the checked-out commit"
+            exit 1
+          }
+          git merge-base --is-ancestor "$commit" origin/main || {
+            echo "::error::The release commit must be on main"
+            exit 1
+          }
+          {
+            echo "RELEASE_TAG=$tag"
+            echo "VERSION=${tag#v}"
+            echo "RELEASE_COMMIT=$commit"
+          } >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: Test and audit dependencies
+        run: |
+          python -m pip install -r requirements.txt pip-audit
+          python -m unittest discover -s tests -v
+          node --check static/js/app.js
+          node --check static/js/guardian.js
+          pip-audit -r requirements.txt
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Sign in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish and verify the versioned image
+        id: image
+        run: bash scripts/publish-release-image.sh
+      - name: Publish GitHub release and promote latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: |
+          set -euo pipefail
+          git fetch --force --prune --prune-tags --tags origin '+refs/heads/main:refs/remotes/origin/main'
+          [[ "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" == "$RELEASE_COMMIT" ]] || {
+            echo "::error::The release tag moved during the run"
+            exit 1
+          }
+          git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
+          highest="$(git tag --merged origin/main --list 'v*' |
+            grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' |
+            LC_ALL=C sort -V | tail -n 1)"
+          latest=false
+          if [[ "$RELEASE_TAG" == "$highest" ]]; then latest=true; fi
+
+          notes="docs/releases/${RELEASE_TAG}.md"
+          release_notes="$(mktemp)"
+          args=()
+          if [[ -f "$notes" ]]; then
+            cat "$notes" > "$release_notes"
+          else
+            args+=(--generate-notes)
+          fi
+          printf '\n### Docker image\n\n- Version: %s:%s\n- Exact image: %s@%s\n- Source commit: %s\n' \
+            "$IMAGE" "$VERSION" "$IMAGE" "$DIGEST" "$RELEASE_COMMIT" >> "$release_notes"
+
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "NetWatch Dashboard $RELEASE_TAG" \
+              --latest="$latest" --notes-file "$release_notes" "${args[@]}"
+          fi
+          if [[ "$latest" == true ]]; then
+            docker buildx imagetools create --prefer-index=false \
+              --tag "$IMAGE:latest" "$IMAGE@$DIGEST"
+            published="$(docker buildx imagetools inspect "$IMAGE:latest" | awk '/^Digest:/ { print $2 }')"
+            [[ "$published" == "$DIGEST" ]]
+          else
+            echo "Leaving latest unchanged: $highest is the highest stable tag on main."
+          fi
