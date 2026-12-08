@@ -6,11 +6,7 @@ set -euo pipefail
 
 version_ref="$IMAGE:$VERSION"
 error_file="$(mktemp)"
-smoke_container=""
 cleanup() {
-  if [[ -n "$smoke_container" ]]; then
-    docker rm -f "$smoke_container" >/dev/null || true
-  fi
   rm -f "$error_file"
 }
 trap cleanup EXIT
@@ -40,13 +36,7 @@ else
     --label "org.opencontainers.image.revision=$RELEASE_COMMIT" \
     --label "org.opencontainers.image.version=$VERSION" \
     --tag "$version_ref" .
-  smoke_container="$(docker run -d -p 127.0.0.1::4998 "$version_ref")"
-  endpoint="$(docker port "$smoke_container" 4998/tcp)"
-  if ! curl --fail --silent --show-error --retry 10 --retry-connrefused \
-    --retry-delay 1 --max-time 5 "http://$endpoint/healthz"; then
-    docker logs "$smoke_container"
-    exit 1
-  fi
+  bash scripts/smoke-test-image.sh "$version_ref"
   docker push "$version_ref"
   digest="$(image_digest "$version_ref")"
 fi
