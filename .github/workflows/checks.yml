@@ -31,7 +31,11 @@ jobs:
       - name: Docker image build
         run: docker build -t netwatch-test .
       - name: Docker container smoke test
-        run: bash scripts/smoke-test-image.sh netwatch-test
+        run: bash scripts/smoke-test-image.sh netwatch-test dev
+      - name: Versioned Docker image smoke test
+        run: |
+          docker build --build-arg APP_VERSION=v0.0.0 -t netwatch-version-test .
+          bash scripts/smoke-test-image.sh netwatch-version-test v0.0.0
       - name: Dependency vulnerability audit
         run: |
           python -m pip install pip-audit

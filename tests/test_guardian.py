@@ -73,6 +73,17 @@ class GuardianTests(unittest.TestCase):
             }, json={"device_key": "ip:192.168.1.20", "trusted": True})
             self.assertEqual(blocked.status_code, 403)
 
+    def test_dashboard_version(self):
+        client = server.app.test_client()
+        with patch.object(server, "NETWATCH_PASSWORD", ""), patch.object(
+            server, "infer_local_subnet", return_value="192.168.1.0/24"
+        ):
+            for version in ("dev", "v1.1.3"):
+                with self.subTest(version=version), patch.object(server, "APP_VERSION", version):
+                    response = client.get("/")
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(f"{version} · Network Guardian", response.get_data(as_text=True))
+
     def test_scan_command_uses_argument_list(self):
         cmd = server.build_nmap_command("192.168.1.1", {"port_mode": "custom", "custom_ports": "22,443"})
         self.assertEqual(cmd[-1], "192.168.1.1")

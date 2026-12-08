@@ -2,6 +2,7 @@
 # Test the actual image without publishing it.
 set -euo pipefail
 image="${1:?Usage: smoke-test-image.sh IMAGE}"
+expected_version="${2:-}"
 container=""
 cleanup() {
   if [[ -n "$container" ]]; then
@@ -28,6 +29,15 @@ while (( SECONDS < deadline )); do
   if (( remaining > 5 )); then remaining=5; fi
   if curl --fail --silent --show-error --connect-timeout 2 --max-time "$remaining" "http://$endpoint/healthz"; then
     echo
+    if [[ -n "$expected_version" ]]; then
+      if ! page="$(curl --fail --silent --show-error --max-time 5 "http://$endpoint/")" ||
+        ! grep -Fq "<p class=\"eyebrow\">$expected_version · Network Guardian</p>" <<< "$page"; then
+        echo "Dashboard version check failed: expected $expected_version" >&2
+        diagnostics
+        exit 1
+      fi
+      echo "Dashboard version verified: $expected_version"
+    fi
     echo "Container smoke test passed"
     exit 0
   fi

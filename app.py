@@ -20,6 +20,7 @@ from datetime import datetime
 
 app = Flask(__name__)
 
+APP_VERSION = os.getenv('APP_VERSION', 'dev').strip() or 'dev'
 APP_PORT = int(os.getenv('APP_PORT', '4998'))
 NETWATCH_PASSWORD = os.getenv('NETWATCH_PASSWORD', '')
 NETWATCH_USERNAME = os.getenv('NETWATCH_USERNAME', 'admin')
@@ -705,7 +706,7 @@ def scheduler_loop() -> None:
 
 @app.route('/')
 def index():
-    return render_template('index.html', default_target=infer_local_subnet(), top_ports=DEFAULT_TOP_PORTS)
+    return render_template('index.html', default_target=infer_local_subnet(), top_ports=DEFAULT_TOP_PORTS, app_version=APP_VERSION)
 
 
 @app.route('/api/status')

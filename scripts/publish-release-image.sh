@@ -32,11 +32,12 @@ else
     exit 1
   fi
   docker build \
+    --build-arg "APP_VERSION=v$VERSION" \
     --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
     --label "org.opencontainers.image.revision=$RELEASE_COMMIT" \
     --label "org.opencontainers.image.version=$VERSION" \
     --tag "$version_ref" .
-  bash scripts/smoke-test-image.sh "$version_ref"
+  bash scripts/smoke-test-image.sh "$version_ref" "v$VERSION"
   docker push "$version_ref"
   digest="$(image_digest "$version_ref")"
 fi
