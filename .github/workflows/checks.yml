@@ -2,7 +2,7 @@ name: NetWatch checks
 
 on:
   push:
-    branches: [main, NetWatch-Dashboard-Dev]
+    branches: [main, NetWatch-Dashboard-Dev, fix/release-smoke-test]
   pull_request:
 
 permissions:
@@ -30,6 +30,8 @@ jobs:
           node --check static/js/guardian.js
       - name: Docker image build
         run: docker build -t netwatch-test .
+      - name: Docker container smoke test
+        run: bash scripts/smoke-test-image.sh netwatch-test
       - name: Dependency vulnerability audit
         run: |
           python -m pip install pip-audit
