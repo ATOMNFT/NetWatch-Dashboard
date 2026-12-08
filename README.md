@@ -135,6 +135,8 @@ This project is intended for:
 
 It is **not** a full authenticated vulnerability scanner and does not replace formal security assessment tooling.
 
+For existing installs, see [updating, pinning, and rolling back Docker images](docs/docker-upgrade.md).
+
 ## Quick start
 
 ### Docker Compose

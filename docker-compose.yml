@@ -1,7 +1,7 @@
 services:
   netwatch:
     container_name: netwatch-dashboard
-    image: ghcr.io/atomnft/netwatch-dashboard:latest
+    image: ${NETWATCH_IMAGE:-ghcr.io/atomnft/netwatch-dashboard:latest}
     environment:
       - DEFAULT_SCAN_TARGET=192.168.1.0/24
       - DEFAULT_TOP_PORTS=200
