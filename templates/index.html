@@ -161,8 +161,9 @@
           <button id="pulseRefresh" class="btn secondary" type="button">Refresh</button>
         </div>
         <p id="pulseStatus" class="helper" role="status"></p>
+        <div class="pulse-learning-progress"><label for="pulseProgress">Baseline learning <span id="pulseProgressText">0 / 5</span></label><progress id="pulseProgress" max="5" value="0"></progress></div>
         <div class="summary-grid pulse-summary">
-          <article class="glass-subtle guardian-stat"><span class="stat-label">Learned devices without active anomalies</span><strong id="pulseStability">—</strong></article>
+          <article class="glass-subtle guardian-stat"><span class="stat-label" title="Percentage of learned devices without active anomalies in this scan scope">Behavioral Stability</span><strong id="pulseStability">—</strong></article>
           <article class="glass-subtle guardian-stat"><span class="stat-label">Learned devices</span><strong id="pulseLearned">0</strong></article>
           <article class="glass-subtle guardian-stat"><span class="stat-label">Learning devices</span><strong id="pulseLearning">0</strong></article>
           <article class="glass-subtle guardian-stat"><span class="stat-label">Active episodes</span><strong id="pulseActive">0</strong></article>
@@ -174,7 +175,7 @@
           <div><h3>Anomaly timeline</h3>
             <div class="pulse-controls">
               <label>Status <select id="pulseFilter" class="target-input"><option value="all">All</option><option value="active">Active</option><option value="resolved">Resolved</option></select></label>
-              <label>Severity <select id="pulseLevel" class="target-input"><option value="all">All</option><option>low</option><option>moderate</option><option>high</option><option>critical</option></select></label>
+              <label>Severity <select id="pulseLevel" class="target-input"><option value="all">All</option><option value="critical">Critical</option><option value="high">High</option><option value="moderate">Moderate</option><option value="low">Low</option></select></label>
             </div>
             <p id="pulseEventCount" class="helper"></p><div id="pulseEvents" class="guardian-list"></div>
           </div>
@@ -268,19 +269,31 @@
       <section class="card glass panel">
         <div class="panel-header"><h2>Pulse Settings</h2><span class="panel-tag">Adaptive intelligence</span></div>
         <label class="checkbox-row"><input id="pulseEnabled" type="checkbox" checked> Enable Pulse learning and detection</label>
-        <label class="field-label" for="pulseSensitivity">Sensitivity</label>
-        <select id="pulseSensitivity" class="target-input"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select>
-        <label class="field-label" for="pulseMinimum">Minimum learning scans</label>
-        <input id="pulseMinimum" class="target-input" type="number" min="3" max="100" value="5">
-        <label class="field-label" for="pulseWindow">Baseline window (scans)</label>
-        <input id="pulseWindow" class="target-input" type="number" min="5" max="100" value="30">
-        <label class="field-label" for="pulseRetention">Resolved episode retention (days)</label>
-        <input id="pulseRetention" class="target-input" type="number" min="1" max="365" value="90">
-        <label class="checkbox-row"><input id="pulseNotify" type="checkbox"> Enable ntfy notifications</label>
-        <label class="field-label" for="pulseNotifyLevel">Minimum notification severity</label>
-        <select id="pulseNotifyLevel" class="target-input"><option>low</option><option>moderate</option><option selected>high</option><option>critical</option></select>
-        <p class="helper">Configure PULSE_NTFY_URL and optional PULSE_NTFY_TOKEN in the deployment environment. One delivery attempt per episode; no device identifiers sent. Retention runs on successful scans.</p>
-        <button id="pulseTestNotify" class="btn secondary" type="button">Test notification</button>
+        <div class="pulse-settings-grid">
+          <div><label class="field-label" for="pulseSensitivity">Sensitivity</label>
+            <select id="pulseSensitivity" class="target-input"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select>
+            <p class="helper">Controls how readily rare ports and missing devices are flagged.</p></div>
+          <div><label class="field-label" for="pulseMinimum">Minimum learning scans</label>
+            <input id="pulseMinimum" class="target-input" type="number" min="3" max="100" value="5">
+            <p class="helper">Comparable observations required before scoring.</p></div>
+          <div><label class="field-label" for="pulseWindow">Baseline window (scans)</label>
+            <input id="pulseWindow" class="target-input" type="number" min="5" max="100" value="30">
+            <p class="helper">Rolling history per scope; must be at least the learning minimum.</p></div>
+          <div><label class="field-label" for="pulseRetention">Resolved episode retention (days)</label>
+            <input id="pulseRetention" class="target-input" type="number" min="1" max="365" value="90">
+            <p class="helper">Old resolved episodes are pruned on successful Pulse scans.</p></div>
+        </div>
+        <div class="pulse-notification-settings">
+          <h3>Notifications</h3>
+          <label class="checkbox-row"><input id="pulseNotify" type="checkbox"> Enable ntfy notifications</label>
+          <div class="pulse-settings-grid"><div>
+            <label class="field-label" for="pulseNotifyLevel">Minimum notification severity</label>
+            <select id="pulseNotifyLevel" class="target-input" disabled><option value="low">Low</option><option value="moderate">Moderate</option><option value="high" selected>High</option><option value="critical">Critical</option></select>
+          </div></div>
+          <p class="helper">Configure PULSE_NTFY_URL and optional PULSE_NTFY_TOKEN in the deployment environment. One delivery attempt per episode; no device identifiers sent.</p>
+          <button id="pulseTestNotify" class="btn secondary" type="button">Test notification</button>
+          <p class="helper">Manual testing is available even when automatic notifications are disabled.</p>
+        </div>
       </section>
       <section class="card glass panel settings-actions-panel">
         <div class="panel-header">

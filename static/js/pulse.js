@@ -8,6 +8,7 @@
     if (cls) node.className = cls;
     return node;
   };
+  const capitalize = value => value.charAt(0).toUpperCase() + value.slice(1);
   const pct = value => Math.round(value * 100) + '%';
   const date = value => value ? new Date(value).toLocaleString() : '—';
   const key = scope => JSON.stringify([scope.target, scope.coverage]);
@@ -45,7 +46,7 @@
       for (const [ip, frequency] of Object.entries(d.ip_frequency)) node.append(meter(ip, frequency));
       box.append(node);
     }
-    if (!state.devices.length) box.append(el('p', 'No device observations yet.', 'helper'));
+    if (!state.devices.length) box.append(el('p', 'No device observations yet. Run successful scans with the same target and scan options to build a baseline.', 'helper'));
   }
   function renderEvents() {
     if (!state) return;
@@ -57,7 +58,7 @@
     byId('pulseEventCount').textContent = events.length + ' matching episodes · latest ' + state.events.length +
       ' of ' + (state.counts.active + state.counts.resolved) + ' retained';
     for (const e of events) {
-      const node = detail(String(e.id), e.name + ' · ' + e.score + '/100 · ' + e.severity, open);
+      const node = detail(String(e.id), e.name + ' · ' + e.score + '/100 · ' + capitalize(e.severity), open);
       node.querySelector('summary').classList.add('pulse-' + e.severity);
       node.append(el('p', (e.resolved_at ? 'Resolved' : 'Active') + ' · ' + e.occurrences + ' occurrences'));
       node.append(el('p', 'First: ' + date(e.first_seen) + ' · Last: ' + date(e.last_seen), 'helper'));
@@ -69,7 +70,7 @@
         ' · ' + evidence.samples + ' samples'));
       node.append(list); box.append(node);
     }
-    if (!events.length) box.append(el('p', 'No matching anomaly episodes.', 'helper'));
+    if (!events.length) box.append(el('p', state.events.length ? 'No episodes match these filters.' : state.learning ? 'Pulse is still learning. Anomaly scoring begins after the minimum comparable scans.' : 'No anomaly episodes recorded in this scope.', 'helper'));
   }
   function render(data) {
     state = data;
@@ -85,12 +86,16 @@
     byId('pulseStatus').textContent = !data.enabled ? 'Pulse is paused. Showing retained history.' : data.scope ? data.scope.target + ' · ' + data.sample_count +
       ' comparable scans · minimum ' + data.minimum_samples + ' · last scan ' + date(data.scope.last_scan) :
       'Run comparable successful scans to start learning.';
+    const progress = byId('pulseProgress');
+    progress.max = data.minimum_samples;
+    progress.value = Math.min(data.sample_count || 0, data.minimum_samples);
+    byId('pulseProgressText').textContent = progress.value + ' / ' + progress.max + (data.enabled ? '' : ' · Paused');
     byId('pulseStability').textContent = data.stability == null ? '—' : data.stability + '%';
     byId('pulseLearned').textContent = data.counts.learned;
     byId('pulseLearning').textContent = data.counts.learning;
     byId('pulseActive').textContent = data.counts.active;
-    byId('pulseSeverity').replaceChildren(...Object.entries(data.severity_counts).map(([level, count]) =>
-      el('span', level + ': ' + count, 'pulse-' + level)));
+    byId('pulseSeverity').replaceChildren(...['critical', 'high', 'moderate', 'low'].map(level =>
+      el('span', capitalize(level) + ': ' + (data.severity_counts[level] || 0), 'pulse-' + level)));
     renderDevices(); renderEvents();
   }
   window.refreshPulse = async function () {
