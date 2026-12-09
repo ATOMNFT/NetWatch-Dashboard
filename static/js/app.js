@@ -28,6 +28,7 @@ const els = {
   views: {
     dashboard: document.getElementById('dashboardView'),
     guardian: document.getElementById('guardianView'),
+    pulse: document.getElementById('pulseView'),
     map: document.getElementById('mapView'),
     settings: document.getElementById('settingsView'),
   },
@@ -319,6 +320,7 @@ function setActiveView(name) {
   });
   els.tabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.view === name));
   if (name === 'guardian' && window.refreshGuardian) window.refreshGuardian();
+  if (name === 'pulse' && window.refreshPulse) window.refreshPulse();
 }
 
 async function refreshStatus() {

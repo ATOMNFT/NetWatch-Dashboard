@@ -529,3 +529,21 @@ h3 { font-size: 0.95rem; }
 .guardian-profile .btn { padding: 9px 12px; }
 @media (max-width: 850px) { .guardian-layout { grid-template-columns: 1fr; } }
 @media (max-width: 500px) { .guardian-stats { grid-template-columns: 1fr; } }
+
+/* Pulse uses the existing glass palette and responsive Guardian layout. */
+.pulse-controls { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:12px 0; }
+.pulse-controls label { flex:1 1 150px; min-width:0; color:var(--muted); }
+.pulse-controls select { width:100%; margin-top:6px; }
+.pulse-summary { margin:16px 0; }
+.pulse-severity { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.pulse-severity span { padding:8px 12px; border:1px solid var(--line); border-radius:12px; }
+.pulse-critical { color:var(--red); }
+.pulse-high { color:var(--red); }
+.pulse-moderate { color:var(--yellow); }
+.pulse-low { color:var(--green); }
+.pulse-detail { margin:8px 0; padding:12px; border:1px solid var(--line); border-radius:12px; overflow-wrap:anywhere; }
+.pulse-detail summary { cursor:pointer; font-weight:600; }
+.pulse-detail ul { padding-left:20px; }
+.pulse-detail li { margin:6px 0; }
+.pulse-meter { display:grid; grid-template-columns:minmax(0,1fr) 80px 48px; gap:8px; align-items:center; margin:5px 0; }
+.pulse-meter progress { width:100%; accent-color:var(--green); }

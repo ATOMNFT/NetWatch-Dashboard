@@ -25,6 +25,7 @@
           <nav class="view-tabs glass-subtle">
             <button class="view-tab active" data-view="dashboard">Dashboard</button>
             <button class="view-tab" data-view="guardian">Network Guardian</button>
+            <button class="view-tab" data-view="pulse">Pulse</button>
             <button class="view-tab" data-view="map">Network Map</button>
             <button class="view-tab" data-view="settings">Settings</button>
           </nav>
@@ -150,6 +151,37 @@
       </section>
     </section>
 
+    <section id="pulseView" class="page-view">
+      <section class="card glass panel">
+        <div class="panel-header"><div><h2>NetWatch Pulse</h2>
+          <p class="helper">Learned network behavior · Snapshot-based anomaly intelligence</p></div>
+          <span class="panel-tag" id="pulseState">Waiting for scans</span></div>
+        <div class="pulse-controls">
+          <label>Scan scope <select id="pulseScope" class="target-input"></select></label>
+          <button id="pulseRefresh" class="btn secondary" type="button">Refresh</button>
+        </div>
+        <p id="pulseStatus" class="helper" role="status"></p>
+        <div class="summary-grid pulse-summary">
+          <article class="glass-subtle guardian-stat"><span class="stat-label">Learned devices without active anomalies</span><strong id="pulseStability">—</strong></article>
+          <article class="glass-subtle guardian-stat"><span class="stat-label">Learned devices</span><strong id="pulseLearned">0</strong></article>
+          <article class="glass-subtle guardian-stat"><span class="stat-label">Learning devices</span><strong id="pulseLearning">0</strong></article>
+          <article class="glass-subtle guardian-stat"><span class="stat-label">Active episodes</span><strong id="pulseActive">0</strong></article>
+        </div>
+        <div id="pulseSeverity" class="pulse-severity"></div>
+        <p class="helper">Scores describe deviations, not confirmed threats. Resolved means no longer flagged, not necessarily remediated.</p>
+        <div class="guardian-layout">
+          <div><h3>Behavioral profiles</h3><div id="pulseDevices" class="guardian-list"></div></div>
+          <div><h3>Anomaly timeline</h3>
+            <div class="pulse-controls">
+              <label>Status <select id="pulseFilter" class="target-input"><option value="all">All</option><option value="active">Active</option><option value="resolved">Resolved</option></select></label>
+              <label>Severity <select id="pulseLevel" class="target-input"><option value="all">All</option><option>low</option><option>moderate</option><option>high</option><option>critical</option></select></label>
+            </div>
+            <p id="pulseEventCount" class="helper"></p><div id="pulseEvents" class="guardian-list"></div>
+          </div>
+        </div>
+      </section>
+    </section>
+
     <section id="mapView" class="page-view">
       <section class="card glass panel map-panel">
         <div class="panel-header">
@@ -248,6 +280,7 @@
   </div>
 
   <script src="{{ url_for('static', filename='js/guardian.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/pulse.js') }}"></script>
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
 </html>

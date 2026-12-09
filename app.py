@@ -1,6 +1,6 @@
 from flask import Flask, Response, jsonify, render_template, request
 from pulse import coverage_key
-from guardian import init_db, guardian_status, record_scan, update_profile
+from guardian import init_db, guardian_status, record_scan, update_profile, pulse_status
 import hmac
 from urllib.parse import urlparse
 import csv
@@ -737,6 +737,22 @@ def guardian():
         except ValueError as exc:
             return jsonify({'ok': False, 'error': str(exc)}), 400
     return jsonify({'ok': True, **guardian_status(target or None)})
+
+
+@app.route('/api/pulse')
+def pulse_dashboard():
+    target = request.args.get('target')
+    coverage = request.args.get('coverage')
+    if target is not None:
+        try:
+            target = validate_target(target)
+        except ValueError as exc:
+            return jsonify({'ok': False, 'error': str(exc)}), 400
+    if coverage is not None and not re.fullmatch(r'[0-9a-f]{64}', coverage):
+        return jsonify({'ok': False, 'error': 'Invalid scan coverage'}), 400
+    response = jsonify({'ok': True, **pulse_status(target, coverage)})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @app.route('/api/guardian/profile', methods=['POST'])

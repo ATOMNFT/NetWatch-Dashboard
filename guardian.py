@@ -166,3 +166,50 @@ def update_profile(key, trusted, display_name="", notes=""):
         if result.rowcount != 1:
             raise ValueError("Device profile not found")
     return True
+
+
+def pulse_status(target=None, coverage=None):
+    """Return a consistent read-only snapshot of one retained scan scope."""
+    with DB_LOCK, connect() as con:
+        scopes = [dict(r) for r in con.execute("""SELECT target,coverage,
+            MAX(id) AS latest_id, MAX(observed_at) AS last_scan, COUNT(*) AS samples
+            FROM pulse_observations GROUP BY target,coverage ORDER BY latest_id DESC""")]
+        scope = next((s for s in scopes if (target is None or s["target"] == target)
+                      and (coverage is None or s["coverage"] == coverage)), None)
+        if scope is None:
+            return {"scopes": scopes, "scope": None, "sample_count": 0, "learning": True,
+                    "minimum_samples": pulse.MIN_SAMPLES, "devices": [], "events": [],
+                    "counts": {"learned": 0, "learning": 0, "active": 0, "resolved": 0},
+                    "severity_counts": dict.fromkeys(("low", "moderate", "high", "critical"), 0),
+                    "stability": None}
+        t, c = scope["target"], scope["coverage"]
+        b = pulse.baseline(con, t, c)
+        latest = json.loads(con.execute("SELECT devices_json FROM pulse_observations WHERE id=?",
+                                       (scope["latest_id"],)).fetchone()[0])
+        profiles = {r["device_key"]: dict(r) for r in con.execute("SELECT * FROM profiles")}
+        devices = []
+        for key, data in b["devices"].items():
+            profile = profiles.get(key, {})
+            devices.append({"device_key": key, **data, "present": key in latest,
+                            "name": profile.get("display_name") or key,
+                            "trusted": bool(profile.get("trusted", 0)),
+                            "current_ip": latest.get(key, {}).get("ip")})
+        events = pulse.anomaly_history(con, t, c, 500)
+        for event in events:
+            event["name"] = profiles.get(event["device_key"], {}).get("display_name") or event["device_key"]
+        active = con.execute("""SELECT device_key,score FROM pulse_anomalies
+            WHERE target=? AND coverage=? AND resolved_at IS NULL""", (t,c)).fetchall()
+        resolved = con.execute("""SELECT COUNT(*) FROM pulse_anomalies
+            WHERE target=? AND coverage=? AND resolved_at IS NOT NULL""", (t,c)).fetchone()[0]
+        severity_counts = dict.fromkeys(("low", "moderate", "high", "critical"), 0)
+        for row in active:
+            severity_counts[pulse.severity(row["score"])] += 1
+        learned = sum(not d["learning"] for d in devices)
+        flagged = {r["device_key"] for r in active}
+        stability = (round(100 * sum(d["device_key"] not in flagged for d in devices
+                     if not d["learning"]) / learned) if learned and not b["learning"] else None)
+        return {"scopes": scopes, "scope": scope, "sample_count": b["sample_count"],
+                "learning": b["learning"], "minimum_samples": pulse.MIN_SAMPLES,
+                "devices": devices, "events": events, "severity_counts": severity_counts,
+                "counts": {"learned": learned, "learning": len(devices)-learned,
+                           "active": len(active), "resolved": resolved}, "stability": stability}
