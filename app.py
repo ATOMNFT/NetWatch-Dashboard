@@ -1,5 +1,6 @@
 from flask import Flask, Response, jsonify, render_template, request
-from guardian import init_db, guardian_status, record_scan, update_profile
+from pulse import coverage_key, normalize_options, send_notification
+from guardian import init_db, guardian_status, record_scan, update_profile, pulse_status, claim_pulse_notifications
 import hmac
 from urllib.parse import urlparse
 import csv
@@ -13,6 +14,7 @@ import socket
 import ssl
 import subprocess
 import threading
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -70,6 +72,8 @@ SETTINGS_STATE = {
 }
 
 LOCK = threading.Lock()
+NOTIFY_TEST_LOCK = threading.Lock()
+NOTIFY_TEST_NEXT = 0.0
 
 
 @app.before_request
@@ -141,6 +145,7 @@ def normalize_settings(data: dict | None) -> dict:
     interval = max(1, min(interval, 10080))
 
     return {
+        'pulse': normalize_options(merged.get('pulse')),
         'port_mode': port_mode,
         'custom_ports': custom_ports,
         'scheduled_enabled': bool(merged.get('scheduled_enabled', False)),
@@ -169,9 +174,19 @@ def load_settings() -> dict:
 def save_settings(settings: dict) -> dict:
     normalized = normalize_settings(settings)
     ensure_settings_dir()
-    with open(SETTINGS_FILE, 'w', encoding='utf-8') as fh:
-        json.dump(normalized, fh, indent=2)
     with LOCK:
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
+                    dir=os.path.dirname(SETTINGS_FILE), delete=False) as fh:
+                temp_path = fh.name
+                json.dump(normalized, fh, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(temp_path, SETTINGS_FILE)
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                os.unlink(temp_path)
         SETTINGS_STATE['settings'] = normalized
         if normalized['scheduled_enabled'] and normalized['scheduled_targets']:
             SETTINGS_STATE['scheduler']['next_run_at'] = time.time() + normalized['scheduled_interval_minutes'] * 60
@@ -647,8 +662,14 @@ def run_scan(target: str, launched_by: str = 'manual') -> None:
         devices, findings, total_ports = parse_grepable_output(proc.stdout)
         devices, findings = enrich_devices(devices, findings)
         try:
-            change_count = record_scan(target, devices, findings)
+            change_count = record_scan(target, devices, findings, coverage=coverage_key(cmd), pulse_options=settings.get('pulse'))
             log(f'Network Guardian saved scan and detected {change_count} changes.')
+            try:
+                pending = claim_pulse_notifications(target, coverage_key(cmd), settings.get('pulse'))
+                if pending:
+                    send_notification(f'{len(pending)} Pulse anomaly episodes; highest score {max(e["score"] for e in pending)}/100. Open NetWatch to review.')
+            except Exception:
+                log('Pulse notification delivery failed; scan data preserved.')
         except Exception as exc:
             log(f'Network Guardian database error: {exc}')
 
@@ -738,6 +759,22 @@ def guardian():
     return jsonify({'ok': True, **guardian_status(target or None)})
 
 
+@app.route('/api/pulse')
+def pulse_dashboard():
+    target = request.args.get('target')
+    coverage = request.args.get('coverage')
+    if target is not None:
+        try:
+            target = validate_target(target)
+        except ValueError as exc:
+            return jsonify({'ok': False, 'error': str(exc)}), 400
+    if coverage is not None and not re.fullmatch(r'[0-9a-f]{64}', coverage):
+        return jsonify({'ok': False, 'error': 'Invalid scan coverage'}), 400
+    response = jsonify({'ok': True, **pulse_status(target, coverage, current_settings().get('pulse'))})
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
+
 @app.route('/api/guardian/profile', methods=['POST'])
 def guardian_profile():
     data = request.get_json(silent=True) or {}
@@ -776,6 +813,21 @@ def reset_scan_results():
     return jsonify({'ok': True, 'message': 'Results cleared.'})
 
 
+@app.route('/api/pulse/notification-test', methods=['POST'])
+def pulse_notification_test():
+    global NOTIFY_TEST_NEXT
+    with NOTIFY_TEST_LOCK:
+        now = time.monotonic()
+        if now < NOTIFY_TEST_NEXT:
+            return jsonify({'ok': False, 'error': 'Wait before sending another test notification'}), 429, {'Retry-After': str(max(1, int(NOTIFY_TEST_NEXT - now + 0.999)))}
+        NOTIFY_TEST_NEXT = now + 30
+    try:
+        send_notification('NetWatch Pulse notification test')
+    except Exception:
+        return jsonify({'ok': False, 'error': 'Notification failed; check deployment ntfy configuration'}), 502
+    return jsonify({'ok': True})
+
+
 @app.route('/api/settings', methods=['GET'])
 def get_settings():
     return jsonify({'ok': True, 'settings': current_settings(), 'scheduler': scheduler_snapshot()})
@@ -784,7 +836,10 @@ def get_settings():
 @app.route('/api/settings', methods=['POST'])
 def update_settings():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({'ok': False, 'error': 'Settings must be an object'}), 400
     proposed = {
+        'pulse': data.get('pulse', current_settings().get('pulse')),
         'port_mode': data.get('port_mode', 'top200'),
         'custom_ports': data.get('custom_ports', ''),
         'scheduled_enabled': data.get('scheduled_enabled', False),

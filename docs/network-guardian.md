@@ -1,10 +1,10 @@
-# Network Guardian (development branch)
+# Network Guardian
 
-NetWatch's development branch adds SQLite scan history, device trust profiles, and a Network Guardian tab.
+NetWatch includes SQLite scan history, device trust profiles, and a Network Guardian tab.
 
 ## Setup
 
-1. Build from the `NetWatch-Dashboard-Dev` branch using `docker build -t netwatch-dev .` or publish a separate development Docker tag. Keep the stable `latest` deployment untouched until tested.
+1. Use the supplied Docker Compose file and a published stable image. For development testing, use a separate container, port and data directory.
 2. Persist `/app/data` with a Docker volume (as in the included Compose file). The database is `/app/data/guardian.sqlite3`.
 3. Scan a network once to create the baseline, then scan the *same target* again to see changes.
 4. Open Network Guardian to mark devices as trusted and assign friendly names. Unknown means unreviewed, not dangerous.
@@ -25,7 +25,7 @@ The loopback-only `/healthz` route remains available for Docker's health check. 
 - The last 100 snapshots per target and newest 2000 events are retained.
 - Clearing the *current results* does not erase historical scans.
 - Nmap scans are periodic snapshots, not continuous packet capture or instant intruder detection.
-- Push notifications and authenticated vulnerability assessments are not included in this development build.
+- Guardian itself does not send push notifications; [Pulse](network-pulse.md) provides optional anomaly notifications starting in v1.1.4. Authenticated vulnerability assessments are not included.
 
 ## Checks
 

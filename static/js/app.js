@@ -28,6 +28,7 @@ const els = {
   views: {
     dashboard: document.getElementById('dashboardView'),
     guardian: document.getElementById('guardianView'),
+    pulse: document.getElementById('pulseView'),
     map: document.getElementById('mapView'),
     settings: document.getElementById('settingsView'),
   },
@@ -300,6 +301,15 @@ function renderSettings(settings, scheduler) {
     els.scheduledEnabled.checked = !!settings?.scheduled_enabled;
     els.scheduledTargets.value = settings?.scheduled_targets || '';
     els.scheduledInterval.value = settings?.scheduled_interval_minutes || 60;
+    const p = settings?.pulse || {};
+    document.getElementById('pulseEnabled').checked = p.enabled !== false;
+    document.getElementById('pulseSensitivity').value = p.sensitivity || 'balanced';
+    document.getElementById('pulseMinimum').value = p.minimum_samples ?? 5;
+    document.getElementById('pulseWindow').value = p.window ?? 30;
+    document.getElementById('pulseRetention').value = p.retention_days ?? 90;
+    document.getElementById('pulseNotify').checked = !!p.notify;
+    document.getElementById('pulseNotifyLevel').value = p.notify_level || 'high';
+    document.getElementById('pulseNotifyLevel').disabled = !p.notify;
     settingsLoaded = true;
   }
 
@@ -319,6 +329,7 @@ function setActiveView(name) {
   });
   els.tabs.forEach((tab) => tab.classList.toggle('active', tab.dataset.view === name));
   if (name === 'guardian' && window.refreshGuardian) window.refreshGuardian();
+  if (name === 'pulse' && window.refreshPulse) window.refreshPulse();
 }
 
 async function refreshStatus() {
@@ -372,6 +383,15 @@ async function saveSettings() {
         scheduled_enabled: els.scheduledEnabled.checked,
         scheduled_targets: els.scheduledTargets.value.trim(),
         scheduled_interval_minutes: Number(els.scheduledInterval.value || 60),
+        pulse: {
+          enabled: document.getElementById('pulseEnabled').checked,
+          sensitivity: document.getElementById('pulseSensitivity').value,
+          minimum_samples: Number(document.getElementById('pulseMinimum').value),
+          window: Number(document.getElementById('pulseWindow').value),
+          retention_days: Number(document.getElementById('pulseRetention').value),
+          notify: document.getElementById('pulseNotify').checked,
+          notify_level: document.getElementById('pulseNotifyLevel').value,
+        },
       }),
     });
     settingsDirty = false;
@@ -423,3 +443,8 @@ els.scheduledInterval.addEventListener('input', markSettingsDirty);
 
 refreshStatus();
 setInterval(refreshStatus, 2500);
+
+for (const id of ['pulseEnabled','pulseSensitivity','pulseMinimum','pulseWindow','pulseRetention','pulseNotify','pulseNotifyLevel']) document.getElementById(id).addEventListener('input', markSettingsDirty);
+document.getElementById('pulseTestNotify').addEventListener('click', async function () { this.disabled = true; try { await api('/api/pulse/notification-test', {method:'POST'}); alert('Test notification sent.'); } catch (err) { alert(err.message); } finally { this.disabled = false; } });
+
+document.getElementById('pulseNotify').addEventListener('change', function () { document.getElementById('pulseNotifyLevel').disabled = !this.checked; });

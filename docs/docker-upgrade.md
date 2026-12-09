@@ -9,8 +9,8 @@ before running them. Do not delete the data directory when updating.
 ## Choose an image
 
 - **Follow stable releases:** Leave `NETWATCH_IMAGE` unset to keep using `latest`.
-- **Pin a version:** Set `NETWATCH_IMAGE=ghcr.io/atomnft/netwatch-dashboard:1.1.0`
-  in your local `.env`, replacing `1.1.0` with a version listed on the
+- **Pin a version:** Set `NETWATCH_IMAGE=ghcr.io/atomnft/netwatch-dashboard:1.1.4`
+  in your local `.env`, replacing `1.1.4` with a version listed on the
   [Releases page](https://github.com/ATOMNFT/NetWatch-Dashboard/releases).
 - **Pin an exact build:** Set `NETWATCH_IMAGE=ghcr.io/atomnft/netwatch-dashboard@sha256:...`
   using the complete image reference in the release notes, when available.
@@ -56,7 +56,7 @@ curl -fsS http://127.0.0.1:4998/healthz
 ```
 
 Use your configured port if it is not 4998. Open the dashboard and check that
-settings and Network Guardian history are still present. If it does not come
+settings and Network Guardian history are still present. For v1.1.4, verify Pulse opens and begins learning from new comparable scans; legacy Guardian scans are not imported into Pulse. If it does not come
 up, inspect `docker compose logs --tail=100 netwatch` before rolling back.
 
 ## Roll back
@@ -95,7 +95,7 @@ and history checks.
 ## For maintainers
 
 After the release changes and any optional `docs/releases/vX.Y.Z.md` notes
-are merged to `main`, create and push one new stable tag, such as `v1.1.1`.
+are merged to `main`, create and push one new stable tag, such as `vX.Y.Z` (replace with the next unused stable version).
 A merge to `main` does not publish an image. The workflow runs tests, checks
 dependencies, and publishes the numbered Docker image before creating the
 GitHub Release. Release notes include the exact image digest. Only the highest
