@@ -1,4 +1,5 @@
 from flask import Flask, Response, jsonify, render_template, request
+from pulse import coverage_key
 from guardian import init_db, guardian_status, record_scan, update_profile
 import hmac
 from urllib.parse import urlparse
@@ -647,7 +648,7 @@ def run_scan(target: str, launched_by: str = 'manual') -> None:
         devices, findings, total_ports = parse_grepable_output(proc.stdout)
         devices, findings = enrich_devices(devices, findings)
         try:
-            change_count = record_scan(target, devices, findings)
+            change_count = record_scan(target, devices, findings, coverage=coverage_key(cmd))
             log(f'Network Guardian saved scan and detected {change_count} changes.')
         except Exception as exc:
             log(f'Network Guardian database error: {exc}')

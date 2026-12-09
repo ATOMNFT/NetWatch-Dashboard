@@ -1,4 +1,5 @@
 """Persistent, local-only Network Guardian scan history and device inventory."""
+import pulse
 import json
 import os
 import sqlite3
@@ -42,6 +43,7 @@ def init_db():
         )""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_events_scan ON events(scan_id)")
         con.execute("CREATE INDEX IF NOT EXISTS idx_scans_target ON scans(target, id)")
+        pulse.init_schema(con)
 
 
 def device_key(device):
@@ -55,7 +57,7 @@ def port_set(device):
     return {str(p.get("proto", "tcp")) + "/" + str(p.get("port")) for p in device.get("ports", [])}
 
 
-def record_scan(target, devices, findings):
+def record_scan(target, devices, findings, coverage=None):
     """Save completed successful scans. Compare only against the previous scan of the same target."""
     stamp = datetime.now(timezone.utc).isoformat()
     with DB_LOCK, connect() as con:
@@ -107,6 +109,7 @@ def record_scan(target, devices, findings):
         con.execute("""DELETE FROM events WHERE id NOT IN (
             SELECT id FROM events ORDER BY id DESC LIMIT 2000
         )""")
+        pulse.record_observation(con, target, coverage, stamp, devices, device_key, port_set)
         return len(events)
 
 
