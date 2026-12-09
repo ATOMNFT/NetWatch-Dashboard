@@ -23,6 +23,14 @@ Pulse adds adaptive behavioral baselines to periodic network scans, with explain
 
 Pulse is enabled by default; automatic notifications are off by default. No AI service or additional container is required. Read [Pulse setup, settings and limitations](docs/network-pulse.md).
 
+### Pulse dashboard
+
+<img src="./docs/images/pulse-dashboard.webp" alt="Pulse behavioral profiles and anomaly timeline" width="80%" />
+
+### Pulse settings
+
+<img src="./docs/images/pulse-settings.webp" alt="Pulse learning and notification settings" width="80%" />
+
 ## What it does
 
 NetWatch-Dashboard is designed for internal network inventory and defensive review. It can:

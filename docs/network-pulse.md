@@ -11,6 +11,8 @@ Pulse is a local, snapshot-based behavioral analysis feature introduced in v1.1.
 
 ## Configuration
 
+![Pulse settings](images/pulse-settings.webp)
+
 | Setting | Default | Behavior |
 | --- | --- | --- |
 | Enabled | On | Pause collection and automatic notifications without deleting history |
@@ -41,6 +43,8 @@ Scores are capped at 100. Low is 0–24, moderate 25–49, high 50–74, critica
 Identical active device/evidence signatures update an episode instead of inserting another. Unseen and rare versions of a port share a signature. Changed evidence sets create new episodes. Recurrence after resolution creates a new episode. Latest score and evidence replace previous values; first/last timestamps and occurrence counts persist.
 
 ## Dashboard
+
+![Pulse dashboard](images/pulse-dashboard.webp)
 
 Choose the latest or a retained scan scope. The learning progress bar shows progress toward the scope minimum. Behavioral Stability is the percentage of learned devices without active episodes, not uptime or a security rating; it is unavailable until learning completes. Profiles show presence, port and IP frequencies. The timeline filters the latest 500 episodes by status and severity. Polling runs every ten seconds while the tab is active.
 
