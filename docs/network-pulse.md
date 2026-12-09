@@ -4,6 +4,12 @@ Pulse learns from successful scans with the same target string and exact Nmap ar
 
 The engine retains 30 observations per target/coverage and at most 3000 observations globally. Five comparable scans establish initial scope learning; each device also needs five sightings. Presence frequency is sightings divided by comparable scans; port and IP frequencies are conditional on device sightings. Missing hosts are observations, not proof of disconnection. MAC identity uses Guardian's existing fallback to IP, with its limitations.
 
-The baseline reader can exclude a candidate observation by ID. Future scoring should evaluate against the prior baseline before adding the candidate, so the full 30 prior observations remain available. This phase records observations and exposes an internal Python reader only; no UI, scoring, alerts, feedback or sensitivity controls yet. Retention is count-based for now, not 90-day expiry. No packet capture or external services.
+The baseline reader can exclude a candidate observation by ID. Scoring evaluates the full prior window before inserting the candidate. The internal Python readers expose baseline and anomaly history; no UI, push notifications, feedback or sensitivity controls yet. Retention is count-based for now, not 90-day expiry. No packet capture or external services.
 
 Run python -m unittest discover -s tests -v.
+
+## Anomaly episodes
+
+After five comparable scans, unseen devices score 40. Learned devices (five sightings) score 30 per unseen port, 15 per rare port (frequency at most 20%), 10 for a new IP with MAC identity, and 20 when absent after at least 80% presence. Multiple evidence items add 10, capped at 100. Evidence stores frequencies, sample counts and points. Scores are heuristic deviations, not compromise probabilities. Low 0–24, moderate 25–49, high 50–74, critical 75–100.
+
+Identical active device/evidence signatures update an episode instead of inserting another; unseen and rare versions of a port share a signature. Changed evidence sets create new episodes. An episode resolves when no longer flagged in a comparable scan, including adaptation to repeated behavior; this is not proof of remediation. Recurrence after resolution creates a new episode. The latest score/evidence replaces the previous values; first/last timestamps and occurrence counts persist. New-device episodes can resolve as soon as the device enters learning. Trusted devices are not exempt. Retain at most 5000 episodes globally, preferring active episodes. Count-based retention only. All changes share Guardian's scan transaction.
