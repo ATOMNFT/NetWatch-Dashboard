@@ -265,6 +265,23 @@
         </section>
       </div>
 
+      <section class="card glass panel">
+        <div class="panel-header"><h2>Pulse Settings</h2><span class="panel-tag">Adaptive intelligence</span></div>
+        <label class="checkbox-row"><input id="pulseEnabled" type="checkbox" checked> Enable Pulse learning and detection</label>
+        <label class="field-label" for="pulseSensitivity">Sensitivity</label>
+        <select id="pulseSensitivity" class="target-input"><option value="low">Low</option><option value="balanced" selected>Balanced</option><option value="high">High</option></select>
+        <label class="field-label" for="pulseMinimum">Minimum learning scans</label>
+        <input id="pulseMinimum" class="target-input" type="number" min="3" max="100" value="5">
+        <label class="field-label" for="pulseWindow">Baseline window (scans)</label>
+        <input id="pulseWindow" class="target-input" type="number" min="5" max="100" value="30">
+        <label class="field-label" for="pulseRetention">Resolved episode retention (days)</label>
+        <input id="pulseRetention" class="target-input" type="number" min="1" max="365" value="90">
+        <label class="checkbox-row"><input id="pulseNotify" type="checkbox"> Enable ntfy notifications</label>
+        <label class="field-label" for="pulseNotifyLevel">Minimum notification severity</label>
+        <select id="pulseNotifyLevel" class="target-input"><option>low</option><option>moderate</option><option selected>high</option><option>critical</option></select>
+        <p class="helper">Configure PULSE_NTFY_URL and optional PULSE_NTFY_TOKEN in the deployment environment. One delivery attempt per episode; no device identifiers sent. Retention runs on successful scans.</p>
+        <button id="pulseTestNotify" class="btn secondary" type="button">Test notification</button>
+      </section>
       <section class="card glass panel settings-actions-panel">
         <div class="panel-header">
           <h2>Save Settings</h2>

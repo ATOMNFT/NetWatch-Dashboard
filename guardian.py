@@ -57,7 +57,7 @@ def port_set(device):
     return {str(p.get("proto", "tcp")) + "/" + str(p.get("port")) for p in device.get("ports", [])}
 
 
-def record_scan(target, devices, findings, coverage=None):
+def record_scan(target, devices, findings, coverage=None, pulse_options=None):
     """Save completed successful scans. Compare only against the previous scan of the same target."""
     stamp = datetime.now(timezone.utc).isoformat()
     with DB_LOCK, connect() as con:
@@ -109,7 +109,7 @@ def record_scan(target, devices, findings, coverage=None):
         con.execute("""DELETE FROM events WHERE id NOT IN (
             SELECT id FROM events ORDER BY id DESC LIMIT 2000
         )""")
-        pulse.record_observation(con, target, coverage, stamp, devices, device_key, port_set)
+        pulse.record_observation(con, target, coverage, stamp, devices, device_key, port_set, pulse_options)
         return len(events)
 
 
@@ -168,8 +168,9 @@ def update_profile(key, trusted, display_name="", notes=""):
     return True
 
 
-def pulse_status(target=None, coverage=None):
+def pulse_status(target=None, coverage=None, options=None):
     """Return a consistent read-only snapshot of one retained scan scope."""
+    opts = pulse.normalize_options(options)
     with DB_LOCK, connect() as con:
         scopes = [dict(r) for r in con.execute("""SELECT target,coverage,
             MAX(id) AS latest_id, MAX(observed_at) AS last_scan, COUNT(*) AS samples
@@ -178,12 +179,12 @@ def pulse_status(target=None, coverage=None):
                       and (coverage is None or s["coverage"] == coverage)), None)
         if scope is None:
             return {"scopes": scopes, "scope": None, "sample_count": 0, "learning": True,
-                    "minimum_samples": pulse.MIN_SAMPLES, "devices": [], "events": [],
+                    "minimum_samples": opts["minimum_samples"], "devices": [], "events": [],
                     "counts": {"learned": 0, "learning": 0, "active": 0, "resolved": 0},
                     "severity_counts": dict.fromkeys(("low", "moderate", "high", "critical"), 0),
                     "stability": None}
         t, c = scope["target"], scope["coverage"]
-        b = pulse.baseline(con, t, c)
+        b = pulse.baseline(con, t, c, options=opts)
         latest = json.loads(con.execute("SELECT devices_json FROM pulse_observations WHERE id=?",
                                        (scope["latest_id"],)).fetchone()[0])
         profiles = {r["device_key"]: dict(r) for r in con.execute("SELECT * FROM profiles")}
@@ -209,7 +210,12 @@ def pulse_status(target=None, coverage=None):
         stability = (round(100 * sum(d["device_key"] not in flagged for d in devices
                      if not d["learning"]) / learned) if learned and not b["learning"] else None)
         return {"scopes": scopes, "scope": scope, "sample_count": b["sample_count"],
-                "learning": b["learning"], "minimum_samples": pulse.MIN_SAMPLES,
+                "learning": b["learning"], "minimum_samples": opts["minimum_samples"],
                 "devices": devices, "events": events, "severity_counts": severity_counts,
                 "counts": {"learned": learned, "learning": len(devices)-learned,
                            "active": len(active), "resolved": resolved}, "stability": stability}
+
+
+def claim_pulse_notifications(target, coverage, options):
+    with DB_LOCK, connect() as con:
+        return pulse.claim_notifications(con, target, coverage, options)
