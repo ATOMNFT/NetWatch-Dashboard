@@ -10,6 +10,8 @@ services:
       # Optional: set NETWATCH_PASSWORD in a local .env to require login
       - NETWATCH_USERNAME=${NETWATCH_USERNAME:-admin}
       - NETWATCH_PASSWORD=${NETWATCH_PASSWORD:-}
+      - PULSE_NTFY_URL=${PULSE_NTFY_URL:-}
+      - PULSE_NTFY_TOKEN=${PULSE_NTFY_TOKEN:-}
     network_mode: host
     restart: unless-stopped
     volumes:

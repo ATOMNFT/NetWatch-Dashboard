@@ -14,6 +14,7 @@ import socket
 import ssl
 import subprocess
 import threading
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -71,6 +72,8 @@ SETTINGS_STATE = {
 }
 
 LOCK = threading.Lock()
+NOTIFY_TEST_LOCK = threading.Lock()
+NOTIFY_TEST_NEXT = 0.0
 
 
 @app.before_request
@@ -171,9 +174,19 @@ def load_settings() -> dict:
 def save_settings(settings: dict) -> dict:
     normalized = normalize_settings(settings)
     ensure_settings_dir()
-    with open(SETTINGS_FILE, 'w', encoding='utf-8') as fh:
-        json.dump(normalized, fh, indent=2)
     with LOCK:
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8',
+                    dir=os.path.dirname(SETTINGS_FILE), delete=False) as fh:
+                temp_path = fh.name
+                json.dump(normalized, fh, indent=2)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(temp_path, SETTINGS_FILE)
+        finally:
+            if temp_path and os.path.exists(temp_path):
+                os.unlink(temp_path)
         SETTINGS_STATE['settings'] = normalized
         if normalized['scheduled_enabled'] and normalized['scheduled_targets']:
             SETTINGS_STATE['scheduler']['next_run_at'] = time.time() + normalized['scheduled_interval_minutes'] * 60
@@ -802,6 +815,12 @@ def reset_scan_results():
 
 @app.route('/api/pulse/notification-test', methods=['POST'])
 def pulse_notification_test():
+    global NOTIFY_TEST_NEXT
+    with NOTIFY_TEST_LOCK:
+        now = time.monotonic()
+        if now < NOTIFY_TEST_NEXT:
+            return jsonify({'ok': False, 'error': 'Wait before sending another test notification'}), 429, {'Retry-After': str(max(1, int(NOTIFY_TEST_NEXT - now + 0.999)))}
+        NOTIFY_TEST_NEXT = now + 30
     try:
         send_notification('NetWatch Pulse notification test')
     except Exception:

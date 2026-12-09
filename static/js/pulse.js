@@ -11,7 +11,7 @@
   const pct = value => Math.round(value * 100) + '%';
   const date = value => value ? new Date(value).toLocaleString() : '—';
   const key = scope => JSON.stringify([scope.target, scope.coverage]);
-  let state = null, busy = false, selected = '', generation = 0;
+  let state = null, busy = false, selected = '', generation = 0, hadError = false;
   function detail(id, title, open) {
     const node = el('details', null, 'pulse-detail');
     node.dataset.key = id;
@@ -81,8 +81,8 @@
       option.value = key(scope); select.append(option);
     }
     select.value = selected;
-    byId('pulseState').textContent = !data.scope ? 'Waiting for scans' : data.learning ? 'Learning' : 'Baseline ready';
-    byId('pulseStatus').textContent = data.scope ? data.scope.target + ' · ' + data.sample_count +
+    byId('pulseState').textContent = !data.enabled ? 'Paused' : !data.scope ? 'Waiting for scans' : data.learning ? 'Learning' : 'Baseline ready';
+    byId('pulseStatus').textContent = !data.enabled ? 'Pulse is paused. Showing retained history.' : data.scope ? data.scope.target + ' · ' + data.sample_count +
       ' comparable scans · minimum ' + data.minimum_samples + ' · last scan ' + date(data.scope.last_scan) :
       'Run comparable successful scans to start learning.';
     byId('pulseStability').textContent = data.stability == null ? '—' : data.stability + '%';
@@ -111,9 +111,11 @@
           selected = ''; generation++; return;
         }
         // Avoid rebuilding open details on unchanged polling responses.
-        if (JSON.stringify(data) !== JSON.stringify(state)) render(data);
+        if (hadError || JSON.stringify(data) !== JSON.stringify(state)) render(data);
+        hadError = false;
       }
     } catch (error) {
+      hadError = true;
       byId('pulseStatus').textContent = error.message + ' · displayed data may be stale.';
     } finally {
       busy = false;

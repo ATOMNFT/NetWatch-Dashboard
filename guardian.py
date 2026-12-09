@@ -1,5 +1,6 @@
 """Persistent, local-only Network Guardian scan history and device inventory."""
 import pulse
+import logging
 import json
 import os
 import sqlite3
@@ -109,7 +110,14 @@ def record_scan(target, devices, findings, coverage=None, pulse_options=None):
         con.execute("""DELETE FROM events WHERE id NOT IN (
             SELECT id FROM events ORDER BY id DESC LIMIT 2000
         )""")
-        pulse.record_observation(con, target, coverage, stamp, devices, device_key, port_set, pulse_options)
+        con.execute("SAVEPOINT pulse_scan")
+        try:
+            pulse.record_observation(con, target, coverage, stamp, devices, device_key, port_set, pulse_options)
+        except Exception:
+            con.execute("ROLLBACK TO pulse_scan")
+            logging.getLogger(__name__).exception("Pulse observation failed; preserving Guardian scan")
+        finally:
+            con.execute("RELEASE pulse_scan")
         return len(events)
 
 
@@ -178,7 +186,7 @@ def pulse_status(target=None, coverage=None, options=None):
         scope = next((s for s in scopes if (target is None or s["target"] == target)
                       and (coverage is None or s["coverage"] == coverage)), None)
         if scope is None:
-            return {"scopes": scopes, "scope": None, "sample_count": 0, "learning": True,
+            return {"enabled": opts["enabled"], "scopes": scopes, "scope": None, "sample_count": 0, "learning": True,
                     "minimum_samples": opts["minimum_samples"], "devices": [], "events": [],
                     "counts": {"learned": 0, "learning": 0, "active": 0, "resolved": 0},
                     "severity_counts": dict.fromkeys(("low", "moderate", "high", "critical"), 0),
@@ -209,7 +217,7 @@ def pulse_status(target=None, coverage=None, options=None):
         flagged = {r["device_key"] for r in active}
         stability = (round(100 * sum(d["device_key"] not in flagged for d in devices
                      if not d["learning"]) / learned) if learned and not b["learning"] else None)
-        return {"scopes": scopes, "scope": scope, "sample_count": b["sample_count"],
+        return {"enabled": opts["enabled"], "scopes": scopes, "scope": scope, "sample_count": b["sample_count"],
                 "learning": b["learning"], "minimum_samples": opts["minimum_samples"],
                 "devices": devices, "events": events, "severity_counts": severity_counts,
                 "counts": {"learned": learned, "learning": len(devices)-learned,
